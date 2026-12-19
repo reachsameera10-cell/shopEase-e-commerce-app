@@ -206,8 +206,18 @@ export function getApiErrorMessage(error) {
     return 'Request cancelled'
   }
 
-  if (error.response?.data?.message) {
-    return error.response.data.message
+  const { data, status } = error.response || {}
+  if (status === 400 && Array.isArray(data?.errors)) {
+    const messages = [...new Set(
+      data.errors
+        .map((issue) => (typeof issue?.message === 'string' ? issue.message.trim() : ''))
+        .filter(Boolean),
+    )]
+    if (messages.length) return messages.join(' ')
+  }
+
+  if (data?.message) {
+    return data.message
   }
 
   if (error.code === 'ECONNABORTED') {

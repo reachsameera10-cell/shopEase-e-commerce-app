@@ -4,12 +4,12 @@ import { env } from '../config/env.js'
 import User from '../models/User.js'
 import { AUTH_COOKIE_NAME, authCookieOptions } from '../utils/authCookie.js'
 import { sendPasswordResetEmail } from '../utils/email.js'
-import { consumePasswordResetToken, createPasswordResetToken } from '../utils/passwordReset.js'
+import {
+  consumePasswordResetToken,
+  processPasswordResetRequest,
+} from '../utils/passwordReset.js'
 
 const PASSWORD_HASH_ROUNDS = 12
-const passwordResetResponse = {
-  message: 'If an account exists for that email, a password reset link has been sent.',
-}
 
 function toPublicUser(user) {
   return {
@@ -62,40 +62,17 @@ export async function login(req, res) {
 
   setSessionCookie(res, user)
   res.json({ user: toPublicUser(user) })
-// const passwordMatches = user
-//   ? await bcrypt.compare(password, user.password)
-//   : false
-
-// console.log('LOGIN DEBUG:', {
-//   email,
-//   userFound: Boolean(user),
-//   isActive: user?.isActive,
-//   passwordExists: Boolean(user?.password),
-//   passwordMatches,
-// })
-
-// if (!user || !user.isActive || !passwordMatches) {
-//   res.status(401).json({ message: 'Invalid email or password' })
-//   return
-// }
 }
 
 export async function requestPasswordReset(req, res) {
-  const user = await User.findOne({ email: req.validatedBody.email, isActive: true })
+  const response = await processPasswordResetRequest({
+    UserModel: User,
+    email: req.validatedBody.email,
+    clientUrl: env.CLIENT_URL,
+    sendEmail: sendPasswordResetEmail,
+  })
 
-  if (user) {
-    const resetToken = createPasswordResetToken()
-    user.passwordResetTokenHash = resetToken.tokenHash
-    user.passwordResetExpiresAt = resetToken.expiresAt
-    await user.save()
-
-    const resetUrl = new URL('/reset-password', env.CLIENT_URL)
-    resetUrl.hash = new URLSearchParams({ token: resetToken.token }).toString()
-    sendPasswordResetEmail(user.email, resetUrl.toString())
-      .catch(() => console.error('Password reset email delivery failed'))
-  }
-
-  res.json(passwordResetResponse)
+  res.json(response)
 }
 
 export async function resetPassword(req, res) {

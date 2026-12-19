@@ -5,16 +5,49 @@ import SiteFooter from '../components/SiteFooter.jsx'
 import SiteHeader from '../components/SiteHeader.jsx'
 import { getApiErrorMessage, resetPassword } from '../services/api.js'
 
+function getPasswordRequirements(password) {
+  const missing = []
+
+  if (password.length < 8) missing.push('at least 8 characters')
+  if (!/[a-z]/.test(password)) missing.push('one lowercase letter')
+  if (!/[A-Z]/.test(password)) missing.push('one uppercase letter')
+  if (!/[0-9]/.test(password)) missing.push('one number')
+  if (!/[^A-Za-z0-9]/.test(password)) missing.push('one special character')
+
+  const exceedsByteLimit = new TextEncoder().encode(password).length > 72
+  const meetsRequirements = missing.length === 0 && !exceedsByteLimit
+
+  if (meetsRequirements) {
+    return { meetsRequirements, message: 'Password meets all requirements.' }
+  }
+
+  const missingMessage = missing.length
+    ? `Missing: ${missing.length === 1
+      ? missing[0]
+      : `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}`}.`
+    : ''
+  const byteLimitMessage = exceedsByteLimit ? 'Password exceeds the 72 UTF-8 byte limit.' : ''
+
+  return {
+    meetsRequirements,
+    message: [missingMessage, byteLimitMessage].filter(Boolean).join(' '),
+  }
+}
+
 function ResetPasswordPage({ onSearch }) {
   const [token] = useState(() => {
     const fragment = new URLSearchParams(window.location.hash.slice(1))
     return fragment.get('token') || ''
   })
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [newPasswordVisible, setNewPasswordVisible] = useState(false)
   const [confirmPasswordVisible, setConfirmPasswordVisible] = useState(false)
+  const isValidResetToken = /^[A-Za-z0-9_-]{43}$/.test(token)
+  const passwordRequirements = getPasswordRequirements(newPassword)
 
   useEffect(() => {
     if (window.location.hash.includes('token=')) {
@@ -60,7 +93,7 @@ function ResetPasswordPage({ onSearch }) {
                 Sign in <FiArrowUpRight aria-hidden="true" />
               </Link>
             </>
-          ) : !token ? (
+          ) : !isValidResetToken ? (
             <>
               <p className="account-intro" role="alert">This password reset link is invalid or has expired.</p>
               <Link className="button button-dark account-submit account-back-link" to="/forgot-password">
@@ -70,7 +103,7 @@ function ResetPasswordPage({ onSearch }) {
           ) : (
             <>
               <p className="account-intro">
-                Use at least 8 characters with an uppercase letter, lowercase letter, number, and symbol.
+                Choose a new password to secure your account.
               </p>
               <form className="account-form" onSubmit={submit}>
                 <label className="account-password-label">
@@ -78,11 +111,12 @@ function ResetPasswordPage({ onSearch }) {
                   <span className="account-password-input">
                     <input
                       autoComplete="new-password"
-                      maxLength={72}
                       minLength={8}
                       name="newPassword"
+                      onChange={(event) => setNewPassword(event.target.value)}
                       required
                       type={newPasswordVisible ? 'text' : 'password'}
+                      value={newPassword}
                     />
                     <button
                       aria-label={newPasswordVisible ? 'Hide new password' : 'Show new password'}
@@ -95,16 +129,24 @@ function ResetPasswordPage({ onSearch }) {
                     </button>
                   </span>
                 </label>
+                <p
+                  aria-live="polite"
+                  className={`password-requirements${passwordRequirements.meetsRequirements ? ' is-valid' : ''}`}
+                  role="status"
+                >
+                  {passwordRequirements.message}
+                </p>
                 <label className="account-password-label">
                   Confirm new password
                   <span className="account-password-input">
                     <input
                       autoComplete="new-password"
-                      maxLength={72}
                       minLength={8}
                       name="confirmPassword"
+                      onChange={(event) => setConfirmPassword(event.target.value)}
                       required
                       type={confirmPasswordVisible ? 'text' : 'password'}
+                      value={confirmPassword}
                     />
                     <button
                       aria-label={confirmPasswordVisible ? 'Hide confirmed password' : 'Show confirmed password'}
@@ -118,7 +160,16 @@ function ResetPasswordPage({ onSearch }) {
                   </span>
                 </label>
                 {error && <p className="form-error" role="alert">{error}</p>}
-                <button className="button button-dark account-submit" disabled={submitting} type="submit">
+                <button
+                  className="button button-dark account-submit"
+                  disabled={
+                    submitting
+                    || !isValidResetToken
+                    || !passwordRequirements.meetsRequirements
+                    || newPassword !== confirmPassword
+                  }
+                  type="submit"
+                >
                   {submitting ? 'Updating…' : 'Reset password'}
                   {!submitting && <FiArrowUpRight aria-hidden="true" />}
                 </button>

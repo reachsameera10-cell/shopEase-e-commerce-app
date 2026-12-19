@@ -1,6 +1,8 @@
 // Runtime validation coverage for server-side product and payment request rules.
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { validateBody } from '../middleware/validateBody.js'
+import { resetPasswordSchema } from '../utils/authValidation.js'
 import {
   createProductSchema,
   updateOrderStatusSchema,
@@ -34,6 +36,40 @@ const validCheckout = {
   },
   paymentMethod: 'cod',
 }
+
+test('request validation returns readable field errors for password reset', () => {
+  const req = {
+    body: {
+      token: 'a'.repeat(43),
+      newPassword: 'abc123!x',
+    },
+  }
+  const res = {
+    statusCode: null,
+    body: null,
+    status(code) {
+      this.statusCode = code
+      return this
+    },
+    json(body) {
+      this.body = body
+      return this
+    },
+  }
+  let nextCalled = false
+
+  validateBody(resetPasswordSchema)(req, res, () => {
+    nextCalled = true
+  })
+
+  assert.equal(res.statusCode, 400)
+  assert.equal(res.body.message, 'Invalid request body')
+  assert.equal(res.body.errors.some((issue) => (
+    issue.field === 'newPassword'
+    && issue.message === 'Password must include an uppercase letter'
+  )), true)
+  assert.equal(nextCalled, false)
+})
 
 test('product validation normalizes typed fields and rejects invalid discounts', () => {
   const parsed = createProductSchema.safeParse(validProduct)

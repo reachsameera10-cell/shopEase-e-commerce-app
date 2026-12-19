@@ -22,6 +22,8 @@ export async function sendPasswordResetEmail(to, resetUrl) {
   })
 
   if (!response.ok) {
-    throw new Error(`Password reset email delivery failed with status ${response.status}`)
+    const error = new Error('Password reset email delivery failed')
+    error.statusCode = response.status
+    throw error
   }
 }

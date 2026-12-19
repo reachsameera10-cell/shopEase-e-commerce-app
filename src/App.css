@@ -1759,6 +1759,17 @@
   line-height: 1.55;
 }
 
+.password-requirements {
+  margin: -7px 0 0;
+  color: #9b5146;
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.password-requirements.is-valid {
+  color: #657965;
+}
+
 .account-actions {
   display: flex;
   align-items: center;
@@ -4908,6 +4919,33 @@ html[data-theme='dark'] .header-search button:hover {
   background-color: #56785f !important;
 }
 
+html[data-theme='dark'] .admin-row-actions button,
+html[data-theme='dark'] .admin-status-editor button {
+  border-color: var(--theme-border) !important;
+  color: var(--theme-text) !important;
+  background-color: var(--theme-surface-raised) !important;
+}
+
+html[data-theme='dark'] .admin-row-actions button:hover,
+html[data-theme='dark'] .admin-status-editor button:hover {
+  background-color: var(--theme-soft) !important;
+}
+
+html[data-theme='dark'] .admin-row-actions .is-danger {
+  border-color: #75534c !important;
+  color: #f0d7d1 !important;
+  background-color: #49332f !important;
+}
+
+html[data-theme='dark'] .product-quick-view {
+  color: #f5f7f2 !important;
+  background-color: rgb(24 32 27 / 96%) !important;
+}
+
+html[data-theme='dark'] .product-badge {
+  background-color: #293e32 !important;
+}
+
 html[data-theme='dark'] .button-light {
   color: #e7e9e3 !important;
 }
@@ -4977,11 +5015,16 @@ html[data-theme='dark'] .shopping-item-name {
 }
 
 html[data-theme='dark'] .form-error,
+html[data-theme='dark'] .password-requirements:not(.is-valid),
 html[data-theme='dark'] .filter-error,
 html[data-theme='dark'] .filter-hint,
 html[data-theme='dark'] .checkout-error,
 html[data-theme='dark'] .order-detail-error {
   color: #f0a99c !important;
+}
+
+html[data-theme='dark'] .password-requirements.is-valid {
+  color: #a7c7ab !important;
 }
 
 html[data-theme='dark'] .admin-table th {
