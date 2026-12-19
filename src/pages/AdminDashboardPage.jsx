@@ -112,7 +112,10 @@ function AdminDashboardPage({ onSearch }) {
   const loadData = useCallback(async () => {
     if (tab === 'overview') return getAdminDashboard()
     if (tab === 'products') return getAdminProducts({ page, limit: 20, search })
-    if (tab === 'categories') return getAdminCategories()
+    if (tab === 'categories') {
+      const categories = await getAdminCategories()
+      return { categories }
+    }
     if (tab === 'orders') return getAdminOrders({ page, limit: 20, search })
     if (tab === 'customers') return getAdminCustomers({ page, limit: 20, search })
     return getAdminReviews({ page, limit: 20, search })
