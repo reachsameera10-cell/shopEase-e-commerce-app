@@ -66,6 +66,7 @@ function CheckoutPage({ onSearch }) {
   const [couponCode, setCouponCode] = useState('')
   const [appliedCoupon, setAppliedCoupon] = useState('')
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [paymentProof, setPaymentProof] = useState(null)
@@ -119,9 +120,32 @@ function CheckoutPage({ onSearch }) {
       setCompletedOrder(result.order)
       setPaymentProof(null)
       await refreshShopping()
-    } catch (requestError) {
-      setError(getApiErrorMessage(requestError))
-    } finally {
+    }  catch (requestError) {
+  const validationErrors = requestError.response?.data?.errors
+
+  if (Array.isArray(validationErrors)) {
+    const nextFieldErrors = {}
+
+    validationErrors.forEach(({ field, message }) => {
+  const fieldName = field?.replace(/^shippingAddress\./, '')
+
+  if (fieldName) {
+    nextFieldErrors[fieldName] = nextFieldErrors[fieldName]
+      ? `${nextFieldErrors[fieldName]} ${message}`
+      : message
+  }
+})
+
+    setFieldErrors(nextFieldErrors)
+    setError('Please correct the highlighted fields.')
+  } else {
+    setError(
+      requestError instanceof Error && !requestError.response && !requestError.code
+        ? requestError.message
+        : getApiErrorMessage(requestError),
+    )
+  }
+} finally {
       setSubmitting(false)
     }
   }
@@ -129,6 +153,7 @@ function CheckoutPage({ onSearch }) {
   async function submitOrder(event) {
     event.preventDefault()
     setError('')
+    setFieldErrors({})
     setSubmitting(true)
     const formData = new FormData(event.currentTarget)
     const values = Object.fromEntries(formData.entries())
@@ -136,6 +161,10 @@ function CheckoutPage({ onSearch }) {
 
     try {
       if (paymentMethod === 'razorpay') await loadRazorpayScript()
+      console.log('Submitting checkout:', {
+  paymentMethod,
+  shippingAddress,
+})
       const result = await submitCheckout({
         shippingAddress,
         paymentMethod,
@@ -157,9 +186,9 @@ function CheckoutPage({ onSearch }) {
         description: `Order ${result.order.orderNumber}`,
         order_id: result.gateway.orderId,
         prefill: {
-          name: shippingAddress.fullName,
-          email: user.email,
-          contact: shippingAddress.phone,
+        name: shippingAddress.fullName,
+        email: user.email,
+        contact: shippingAddress.phone,
         },
         theme: { color: '#425f52' },
         modal: {
@@ -179,6 +208,7 @@ function CheckoutPage({ onSearch }) {
             setPaymentProof(null)
             await refreshShopping()
           } catch (requestError) {
+            console.error('Checkout error:', requestError)
             if (requestError.response?.status === 400) {
               setPaymentProof(null)
               setError(getApiErrorMessage(requestError))
@@ -210,13 +240,32 @@ function CheckoutPage({ onSearch }) {
       })
       setPaymentOpen(true)
       paymentResponse.open()
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error && !requestError.response && !requestError.code
-          ? requestError.message
-          : getApiErrorMessage(requestError),
-      )
-    } finally {
+    }   catch (requestError) {
+  const validationErrors = requestError.response?.data?.errors
+
+  if (Array.isArray(validationErrors)) {
+    const nextFieldErrors = {}
+
+    validationErrors.forEach(({ field, message }) => {
+      const fieldName = field?.replace(/^shippingAddress\./, '')
+
+    if (fieldName) {
+        nextFieldErrors[fieldName] = fieldName === 'phone'
+    ? 'Enter a valid phone number (at least 7 digits).'
+    : message
+      }
+    })
+
+    setFieldErrors(nextFieldErrors)
+    setError('Please correct the highlighted fields.')
+  } else {
+    setError(
+      requestError instanceof Error && !requestError.response && !requestError.code
+        ? requestError.message
+        : getApiErrorMessage(requestError),
+    )
+  }
+} finally {
       setSubmitting(false)
     }
   }
@@ -274,19 +323,50 @@ function CheckoutPage({ onSearch }) {
                   <p className="eyebrow">Where to?</p>
                   <h2>Delivery details</h2>
                   <div className="checkout-fields">
-                    {addressFields.map((field) => (
-                      <label className={field.name === 'street' || field.name === 'apartment' ? 'checkout-field checkout-field-wide' : 'checkout-field'} key={field.name}>
-                        {field.label}
-                        <input
-                          autoComplete={field.autoComplete}
-                          defaultValue={field.name === 'fullName' ? user.name : field.name === 'phone' ? user.phone || '' : field.defaultValue || ''}
-                          maxLength={field.name === 'phone' ? 30 : 200}
-                          name={field.name}
-                          required={field.required !== false}
-                          type={field.type || 'text'}
-                        />
-                      </label>
-                    ))}
+                   {addressFields.map((field) => (
+  <label
+    className={
+      field.name === 'street' || field.name === 'apartment'
+        ? 'checkout-field checkout-field-wide'
+        : 'checkout-field'
+    }
+    key={field.name}
+  >
+    {field.label}
+
+    <div className="checkout-input-wrapper">
+      <input
+        className={fieldErrors[field.name] ? 'input-error' : ''}
+        aria-invalid={Boolean(fieldErrors[field.name])}
+        autoComplete={field.autoComplete}
+        defaultValue={
+          field.name === 'fullName'
+            ? user.name
+            : field.name === 'phone'
+              ? user.phone || ''
+              : field.defaultValue || ''
+        }
+        maxLength={field.name === 'phone' ? 30 : 200}
+        name={field.name}
+        onChange={() => {
+          setFieldErrors((current) => {
+            const next = { ...current }
+            delete next[field.name]
+            return next
+          })
+        }}
+        required={field.required !== false}
+        type={field.type || 'text'}
+      />
+
+      {fieldErrors[field.name] && (
+        <small className="field-error" role="alert">
+          {fieldErrors[field.name]}
+        </small>
+      )}
+    </div>
+  </label>
+))}
                   </div>
                 </section>
                 <section className="checkout-section">
