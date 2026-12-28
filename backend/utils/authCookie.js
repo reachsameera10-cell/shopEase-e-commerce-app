@@ -1,3 +1,4 @@
+
 import { env } from '../config/env.js'
 
 export const AUTH_COOKIE_NAME = 'shopease_session'
@@ -5,7 +6,7 @@ export const AUTH_COOKIE_NAME = 'shopease_session'
 const cookieSecurityOptions = {
   httpOnly: true,
   secure: env.NODE_ENV === 'production',
-  sameSite: 'lax',
+  sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
   path: '/',
 }
 
